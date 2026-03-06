@@ -3,33 +3,24 @@ name: Build APK Remote
 on:
   workflow_dispatch:
     inputs:
-
-      repo-url:
-        description: "URL del repositorio Android"
+      repo_url:
+        description: "URL del repositorio a clonar"
         required: true
-
-      repo-commit:
-        description: "Commit específico (opcional)"
+      repo_branch:
+        description: "Branch o rama"
         required: false
-
-      repo-dir:
-        description: "Subdirectorio del proyecto (ej: /android)"
-        required: false
-        default: ""
-
+        default: "main"
       module:
-        description: "Módulo Android (normalmente app)"
+        description: "Nombre del módulo Android"
         required: true
         default: "app"
-
-      sign:
-        description: "Firmar APK"
+      build_type:
+        description: "Tipo de compilación (debug o release)"
         required: true
-        default: "false"
+        default: "debug"
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
     steps:
@@ -37,36 +28,33 @@ jobs:
       - name: Checkout workflow repo
         uses: actions/checkout@v4
 
-      - name: Clonar proyecto
+      - name: Clonar repositorio objetivo
         run: |
-          git clone ${{ github.event.inputs.repo-url }}
-          echo "PROJECT=$(basename -s .git ${{ github.event.inputs.repo-url }})" >> $GITHUB_ENV
-
-      - name: Seleccionar commit
-        if: ${{ github.event.inputs.repo-commit != '' }}
-        run: |
-          cd $PROJECT
-          git checkout ${{ github.event.inputs.repo-commit }}
+          git clone --branch ${{ github.event.inputs.repo_branch }} ${{ github.event.inputs.repo_url }} project
 
       - name: Instalar Java
         uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 17
-          cache: gradle
+          distribution: "temurin"
+          java-version: "17"
 
-      - name: Dar permisos a gradle
+      - name: Permitir ejecutar gradlew
         run: |
-          cd $PROJECT${{ github.event.inputs.repo-dir }}
+          cd project
           chmod +x gradlew
 
       - name: Compilar APK
         run: |
-          cd $PROJECT${{ github.event.inputs.repo-dir }}
-          ./gradlew ${{ github.event.inputs.module }}:assembleRelease
+          cd project
+          if [ "${{ github.event.inputs.build_type }}" = "release" ]; then
+            ./gradlew ${{ github.event.inputs.module }}:assembleRelease
+          else
+            ./gradlew ${{ github.event.inputs.module }}:assembleDebug
+          fi
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
-          name: apk-build
-          path: ${{ github.workspace }}/${{ env.PROJECT }}${{ github.event.inputs.repo-dir }}/${{ github.event.inputs.module }}/build/outputs/apk/release/*.apk
+          name: APK
+          path: |
+            project/${{ github.event.inputs.module }}/build/outputs/apk/**/*.apk
