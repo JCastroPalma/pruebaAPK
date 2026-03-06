@@ -1,33 +1,72 @@
-name: Build Android APK
+name: Build APK Remote
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+
+      repo-url:
+        description: "URL del repositorio Android"
+        required: true
+
+      repo-commit:
+        description: "Commit específico (opcional)"
+        required: false
+
+      repo-dir:
+        description: "Subdirectorio del proyecto (ej: /android)"
+        required: false
+        default: ""
+
+      module:
+        description: "Módulo Android (normalmente app)"
+        required: true
+        default: "app"
+
+      sign:
+        description: "Firmar APK"
+        required: true
+        default: "false"
 
 jobs:
   build:
+
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar repositorio
+
+      - name: Checkout workflow repo
         uses: actions/checkout@v4
+
+      - name: Clonar proyecto
+        run: |
+          git clone ${{ github.event.inputs.repo-url }}
+          echo "PROJECT=$(basename -s .git ${{ github.event.inputs.repo-url }})" >> $GITHUB_ENV
+
+      - name: Seleccionar commit
+        if: ${{ github.event.inputs.repo-commit != '' }}
+        run: |
+          cd $PROJECT
+          git checkout ${{ github.event.inputs.repo-commit }}
 
       - name: Instalar Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
-      - name: Dar permisos a gradlew
-        run: chmod +x gradlew
+      - name: Dar permisos a gradle
+        run: |
+          cd $PROJECT${{ github.event.inputs.repo-dir }}
+          chmod +x gradlew
 
       - name: Compilar APK
-        run: ./gradlew assembleDebug
+        run: |
+          cd $PROJECT${{ github.event.inputs.repo-dir }}
+          ./gradlew ${{ github.event.inputs.module }}:assembleRelease
 
       - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
-          name: android-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: apk-build
+          path: ${{ github.workspace }}/${{ env.PROJECT }}${{ github.event.inputs.repo-dir }}/${{ github.event.inputs.module }}/build/outputs/apk/release/*.apk
