@@ -3,10 +3,10 @@ name: Build Android APK
 on:
   push:
     branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
 
     steps:
@@ -18,13 +18,13 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Give permission to gradlew
+      - name: Dar permiso a gradlew
         run: chmod +x gradlew
 
-      - name: Build Debug APK
+      - name: Compilar APK
         run: ./gradlew assembleDebug
 
-      - name: Upload APK
+      - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug
